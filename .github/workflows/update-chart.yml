@@ -1,9 +1,13 @@
-name: Update Chart and Release
+name: Update Chart
 
 on:
   schedule:
     - cron: '0 20 * * 1'
   workflow_dispatch:
+
+concurrency:
+  group: chart-update-${{ github.repository }}
+  cancel-in-progress: false
 
 env:
   CHART_FILE: charts/photoprism/Chart.yaml
@@ -14,13 +18,10 @@ jobs:
 
     permissions:
       contents: write
-      packages: write
-      pages: write
-      id-token: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -33,7 +34,7 @@ jobs:
           echo "Fetching latest tags from Docker Hub..."
 
           RESPONSE=$(curl -fsSL \
-            "https://registry.hub.docker.com/v2/repositories/photoprism/photoprism/tags/?page_size=25&ordering=last_updated")
+            "https://registry.hub.docker.com/v2/repositories/photoprism/photoprism/tags/?page_size=100&ordering=last_updated")
 
           ALL_TAGS=$(echo "$RESPONSE" | jq -r '.results[].name')
 
@@ -42,10 +43,10 @@ jobs:
             exit 1
           fi
 
-          echo "Available tags (first 25):"
-          echo "$ALL_TAGS" | head -n 25
+          echo "Available tags (first 100):"
+          echo "$ALL_TAGS" | head -n 100
 
-          LATEST_TAG=$(echo "$ALL_TAGS" | grep -E '^2[0-9]{5}$' | head -n1 || true)
+          LATEST_TAG=$(echo "$ALL_TAGS" | grep -E '^2[0-9]{5}$' | sort -nr | head -n1 || true)
 
           if [ -z "$LATEST_TAG" ]; then
             echo "⚠️  No valid date-format tag (YYMMDD) found, skipping update"
@@ -142,34 +143,21 @@ jobs:
             -m "- Update appVersion to ${{ steps.update_chart.outputs.new_app_version }}" \
             -m "- Bump chart version to ${{ steps.update_chart.outputs.new_version }}"
 
+          git pull --rebase origin main
           git push
 
           echo "✅ Changes committed and pushed"
 
-      - name: Set up Helm
-        if: steps.check_update.outputs.should_update == 'true'
-        uses: azure/setup-helm@v4
-        with:
-          version: 'latest'
-
-      - name: Run chart-releaser
-        if: steps.check_update.outputs.should_update == 'true'
-        uses: helm/chart-releaser-action@v1.6.0
-        with:
-          charts_dir: charts
-        env:
-          CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-
       - name: Summary
         if: steps.check_update.outputs.should_update == 'true'
         run: |
-          echo "## 🎉 Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "## 🎉 Chart Update Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Chart Version**: ${{ steps.update_chart.outputs.new_version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **App Version**: ${{ steps.update_chart.outputs.new_app_version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **PhotoPrism Tag**: \`${{ steps.get_tag.outputs.latest_tag }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Chart has been released successfully!" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Chart.yaml updated; the Release Chart workflow publishes it on push." >> $GITHUB_STEP_SUMMARY
 
       - name: No update summary
         if: steps.get_tag.outputs.should_skip == 'true' || steps.check_update.outputs.should_update == 'false'

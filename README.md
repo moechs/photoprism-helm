@@ -44,16 +44,16 @@ See values.yaml for a more complete listing.
 | <span style="font-family: monospace">adminPassword</span>                    | Password for admin account                                                                                              | photoprism                                                                               |
 | <span style="font-family: monospace">existingSecret</span>                   | Use existing secret for admin account (key PHOTOPRISM_ADMIN_PASSWORD)                                                   |                                                                                          |
 | <span style="font-family: monospace">image.repository</span>                 | Image repository                                                                                                        | <span style="font-family: monospace">photoprism/photoprism</span>                        |
-| <span style="font-family: monospace">image.tag</span>                        | Image tag                                                                                                               | See <span style="font-family: monospace">appVersion</span> in [Chart.yaml](./Chart.yaml) |
+| <span style="font-family: monospace">image.tag</span>                        | Image tag                                                                                                               | See <span style="font-family: monospace">appVersion</span> in [Chart.yaml](./charts/photoprism/Chart.yaml) |
 | <span style="font-family: monospace">image.pullPolicy</span>                 | Image pull policy                                                                                                       | <span style="font-family: monospace">IfNotPresent</span>                                 |
 | <span style="font-family: monospace">config</span>                           | Map of environment variables to configure PhotoPrism's runtime behavior                                                 |                                                                                          |
-| <span style="font-family: monospace">config.PHOTOPRISM_DEBUG</span>          | Enable verbose logging                                                                                                  |                                                                                          |
-| <span style="font-family: monospace">config.PHOTOPRISM_PUBLIC</span>         | Allow passwordless access                                                                                               |                                                                                          |
+| <span style="font-family: monospace">config.PHOTOPRISM_AUTH_MODE</span>       | Authentication mode (`password` or `public`)                                                                            | <span style="font-family: monospace">password</span>                                     |
+| <span style="font-family: monospace">config.PHOTOPRISM_LOG_LEVEL</span>       | Log level (`trace`, `debug`, `info`, `warning`, `error`)                                                                 | <span style="font-family: monospace">info</span>                                         |
 | <span style="font-family: monospace">sidecarContainers</span>                | List of container images to run as sidecars                                                                             |                                                                                          |
 | <span style="font-family: monospace">persistence.enabled</span>              | Enable persistent storage                                                                                               | <span style="font-family: monospace">true</span>                                         |
-| <span style="font-family: monospace">persistence.importPath</span>           | Path to imported images                                                                                                 | <span style="font-family: monospace">/assets/photos/import</span>                        |
-| <span style="font-family: monospace">persistence.originalsPath</span>        | Path to pre-existing photos                                                                                             | <span style="font-family: monospace">/assets/photos/originals</span>                     |
-| <span style="font-family: monospace">persistence.storagePath</span>          | Location for PhotoPrism to store generated content (e.g., thumbnails)                                                   | <span style="font-family: monospace">/assets/photos/originals</span>                     |
+| <span style="font-family: monospace">persistence.importPath</span>           | Path to imported images                                                                                                 | <span style="font-family: monospace">nil</span>                                          |
+| <span style="font-family: monospace">persistence.originalsPath</span>        | Path to pre-existing photos                                                                                             | <span style="font-family: monospace">/photoprism/originals</span>                        |
+| <span style="font-family: monospace">persistence.storagePath</span>          | Location for PhotoPrism to store generated content (e.g., thumbnails)                                                   | <span style="font-family: monospace">/photoprism/storage</span>                          |
 | <span style="font-family: monospace">persistence.volumeMounts</span>         | VolumeMounts for Photoprism                                                                                             | See <span style="font-family: monospace">values.yaml</span>                              |
 | <span style="font-family: monospace">persistence.volumes</span>              | Volumes for Photoprism                                                                                                  | <span style="font-family: monospace">nil</span>                                          |
 | <span style="font-family: monospace">persistence.volumeClaimTemplates</span> | VolumeClaimTemplate for Photoprism                                                                                      | See <span style="font-family: monospace">values.yaml</span>                              |
@@ -64,8 +64,8 @@ See values.yaml for a more complete listing.
 | <span style="font-family: monospace">ingress.hosts</span>                    | Hosts and paths to respond                                                                                              | See <span style="font-family: monospace">values.yaml</span>                              |
 | <span style="font-family: monospace">ingress.className</span>                | IngressClassName for ingress                                                                                            | <span style="font-family: monospace"></span>                                             |
 | <span style="font-family: monospace">ingress.tls</span>                      | Ingress TLS configuration                                                                                               | <span style="font-family: monospace">[]</span>                                           |
-| <span style="font-family: monospace">resources.requests.memory</span>        | Indexing photos requires a bit of memory                                                                                | <span style="font-family: monospace">2Gi</span>                                          |
-| <span style="font-family: monospace">database.driver</span>                  | <span style="font-family: monospace">mysql</span> or <span style="font-family: monospace">internal</span> are supported | <span style="font-family: monospace">internal</span>                                     |
+| <span style="font-family: monospace">resources.requests.memory</span>        | Indexing photos requires a bit of memory                                                                                | <span style="font-family: monospace">512Mi</span>                                        |
+| <span style="font-family: monospace">database.driver</span>                  | <span style="font-family: monospace">sqlite</span> or <span style="font-family: monospace">mysql</span> (also MariaDB) are supported | <span style="font-family: monospace">sqlite</span>                                 |
 | <span style="font-family: monospace">database.name</span>                    | Remote database name                                                                                                    | <span style="font-family: monospace">nil</span>                                          |
 | <span style="font-family: monospace">database.user</span>                    | Remote database user                                                                                                    | <span style="font-family: monospace">nil</span>                                          |
 | <span style="font-family: monospace">database.password</span>                | Remote database password                                                                                                | <span style="font-family: monospace">nil</span>                                          |
@@ -85,7 +85,7 @@ You can specify each parameter using the `--set key=value[,key=value]` argument 
 ```bash
 $ helm install photoprism photoprism/photoprism \
     --set=image.tag=latest \
-    --set=volumes[0].name=originals --set=volumes[0].nfs.server=my.nfs.server --set=volumes[0].nfs.path=/path
+    --set=persistence.volumes[0].name=originals --set=persistence.volumes[0].nfs.server=my.nfs.server --set=persistence.volumes[0].nfs.path=/path
 ```
 
 ## Config
@@ -107,14 +107,14 @@ This has been working well for me; keeping PhotoPrism assets separate keeps my L
 
 If you don't enable persistence, you can still take PhotoPrism for a spin; you'll just have to start from scratch if the pod dies and gets scheduled on a different node.
 
-Note: You can utilize the subPath option of a `volueMount` to only expose a portion of your photo collection. I personally do this, in conjuction with
-custom ingress hosts and `PHOTOPRISM_PUBLIC=true`, to share specific galleries with friends with a simple URL (e.g., my-wedding.mydomain.com)
+Note: You can utilize the subPath option of a `volumeMount` to only expose a portion of your photo collection. I personally do this, in conjunction with
+custom ingress hosts and `PHOTOPRISM_AUTH_MODE=public`, to share specific galleries with friends with a simple URL (e.g., my-wedding.mydomain.com)
 
 
 ## Database
 
 PhotoPrism can be run without any external dependencies. If no remote database is provided, PhotoPrism will
-run SQLite internally. If you enabled persitent storage and specify a value for `persistence.storagePath`, this chart
+run SQLite internally. If you enabled persistent storage and specify a value for `persistence.storagePath`, this chart
 will automatically configure the SQLite database file to be written to the persistent storage path.
 
 Alternately, if you prefer to run the database separately, you can point PhotoPrism at a MySQL-compatible database
