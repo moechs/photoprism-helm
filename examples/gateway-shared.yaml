@@ -1,0 +1,20 @@
+# Attach to a Gateway owned by the platform team (recommended).
+# The Gateway listeners must allow routes from this namespace.
+config:
+  PHOTOPRISM_SITE_URL: "https://photos.example.com/"
+  PHOTOPRISM_DISABLE_TLS: "true"
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: shared-gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames: [photos.example.com]
+  timeouts:
+    request: "0s"   # large uploads; support depends on your controller
+  httpsRedirect:
+    enabled: true
+    parentRefs:
+      - name: shared-gateway
+        namespace: gateway-system
+        sectionName: http

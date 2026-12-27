@@ -1,0 +1,17 @@
+config:
+  PHOTOPRISM_SITE_URL: "https://photos.example.com/"
+  PHOTOPRISM_DISABLE_TLS: "true"
+gateway:
+  create: true
+  className: example
+  hostname: photos.example.com
+  tls:
+    certificateRefs:
+      - name: photoprism-tls
+httpRoute:
+  enabled: true
+  hostnames: [photos.example.com]
+  timeouts:
+    request: "0s"
+  httpsRedirect:
+    enabled: true

@@ -1,0 +1,35 @@
+name: Lint and Test
+
+on:
+  pull_request:
+    paths: ['charts/**', 'examples/**', '.github/workflows/lint-test.yml']
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - name: Lint
+        run: |
+          helm lint charts/photoprism --strict
+          for f in charts/photoprism/ci/*.yaml examples/*.yaml; do
+            helm lint charts/photoprism --strict -f "$f"
+          done
+      - name: Unit tests
+        run: |
+          helm plugin install https://github.com/helm-unittest/helm-unittest --version v1.3.0 --verify=false
+          helm unittest charts/photoprism
+      - name: Validate manifests
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          for f in /dev/null charts/photoprism/ci/*.yaml examples/*.yaml; do
+            helm template photoprism charts/photoprism -f "$f" | ./kubeconform -strict -summary \
+              -kubernetes-version 1.34.0 -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done

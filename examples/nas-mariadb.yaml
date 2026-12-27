@@ -1,0 +1,20 @@
+# NFS originals (read-only) + existing MariaDB, credentials from Secrets.
+existingSecret: photoprism-admin        # key: PHOTOPRISM_ADMIN_PASSWORD
+database:
+  driver: mysql
+  existingSecret: photoprism-database   # key: PHOTOPRISM_DATABASE_DSN
+config:
+  PHOTOPRISM_READONLY: "true"
+persistence:
+  originals:
+    volume:
+      nfs:
+        server: nas.example.com
+        path: /volume1/photos
+    readOnly: true
+  storage:
+    storageClass: fast-ssd
+    size: 100Gi
+resources:
+  requests: {cpu: 500m, memory: 2Gi}
+  limits: {memory: 6Gi}

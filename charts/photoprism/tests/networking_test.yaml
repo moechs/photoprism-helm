@@ -1,0 +1,44 @@
+suite: networking
+templates: [httproute.yaml, gateway.yaml, ingress.yaml, statefulset.yaml, configmap.yaml, secret.yaml]
+release: {name: photoprism}
+tests:
+  - it: renders nothing by default
+    templates: [httproute.yaml, gateway.yaml, ingress.yaml]
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: requires a parent
+    template: statefulset.yaml
+    set: {httpRoute.enabled: true}
+    asserts:
+      - failedTemplate: {errorPattern: parentRefs is required}
+  - it: wires a release-owned gateway with redirect
+    template: httproute.yaml
+    values: [../ci/gateway-values.yaml]
+    asserts:
+      - hasDocuments: {count: 2}
+      - equal: {path: "spec.parentRefs[0].sectionName", value: https}
+        documentIndex: 0
+      - equal: {path: "spec.parentRefs[0].sectionName", value: http}
+        documentIndex: 1
+  - it: injects the backend into custom rules
+    template: httproute.yaml
+    set:
+      httpRoute.enabled: true
+      httpRoute.parentRefs: [{name: gw}]
+      httpRoute.rules: [{matches: [{path: {type: PathPrefix, value: /x}}]}]
+    asserts:
+      - equal: {path: "spec.rules[0].backendRefs[0].name", value: photoprism}
+  - it: accepts string and object ingress paths
+    template: ingress.yaml
+    set:
+      ingress.enabled: true
+      ingress.hosts: [{host: a.example.com, paths: ["/", {path: /b, pathType: Exact}]}]
+    asserts:
+      - equal: {path: "spec.rules[0].http.paths[1].pathType", value: Exact}
+  - it: keeps the redirect route name within 63 characters
+    template: httproute.yaml
+    release: {name: very-long-release-name-for-photoprism-chart-abcde}
+    values: [../ci/gateway-values.yaml]
+    asserts:
+      - matchRegex: {path: metadata.name, pattern: "^.{1,63}$"}
+        documentIndex: 1

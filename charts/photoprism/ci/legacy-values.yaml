@@ -1,0 +1,15 @@
+# 1.x style values must keep working.
+persistence:
+  volumes:
+    - name: originals
+      nfs: {server: nas.example.com, path: /media}
+    - name: storage
+      nfs: {server: nas.example.com, path: /photoprism}
+ingress:
+  enabled: true
+  className: nginx
+extraObjects:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: '{{ .Release.Name }}-extra'

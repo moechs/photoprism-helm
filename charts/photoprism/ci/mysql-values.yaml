@@ -1,0 +1,9 @@
+database:
+  driver: mysql
+  host: mariadb.db.svc
+  name: photoprism
+  user: photoprism
+  password: change-me
+persistence:
+  import:
+    enabled: true

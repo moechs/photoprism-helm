@@ -1,0 +1,93 @@
+suite: statefulset
+templates: [statefulset.yaml, configmap.yaml, secret.yaml]
+release: {name: photoprism}
+tests:
+  - it: keeps immutable fields compatible with 1.x
+    template: statefulset.yaml
+    asserts:
+      - equal: {path: spec.serviceName, value: photoprism}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {app.kubernetes.io/name: photoprism, app.kubernetes.io/instance: photoprism}
+      - notExists: {path: spec.volumeClaimTemplates}
+  - it: reproduces 1.x default mounts in raw mode
+    template: statefulset.yaml
+    set:
+      persistence.volumes:
+        - {name: originals, emptyDir: {}}
+        - {name: storage, emptyDir: {}}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: originals, mountPath: /photoprism/originals, subPath: photos/family}
+  - it: keeps affinity on the pod when volumeClaimTemplates are used
+    template: statefulset.yaml
+    set:
+      affinity: {nodeAffinity: {}}
+      persistence.volumeMounts: [{name: data, mountPath: /photoprism}]
+      persistence.volumeClaimTemplates: [{metadata: {name: data}}]
+    asserts:
+      - exists: {path: spec.template.spec.affinity}
+      - notExists: {path: "spec.volumeClaimTemplates[0].affinity"}
+  - it: refuses mounts without volumes
+    template: statefulset.yaml
+    set:
+      persistence.volumeMounts: [{name: originals, mountPath: /x}]
+    asserts:
+      - failedTemplate: {errorPattern: neither persistence.volumes}
+  - it: refuses multiple replicas on sqlite
+    template: statefulset.yaml
+    set: {replicaCount: 2}
+    asserts:
+      - failedTemplate: {errorPattern: not supported with SQLite}
+  - it: allows scaling to zero
+    template: statefulset.yaml
+    set: {replicaCount: 0}
+    asserts:
+      - equal: {path: spec.replicas, value: 0}
+  - it: prefixes probes with the site URL path
+    template: statefulset.yaml
+    set: {config.PHOTOPRISM_SITE_URL: "https://example.com/photos/"}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /photos/api/v1/status
+  - it: builds the same MySQL DSN as 1.x
+    template: secret.yaml
+    set:
+      database: {driver: mysql, host: db, name: pp, user: u, password: p}
+    asserts:
+      - equal:
+          path: stringData.PHOTOPRISM_DATABASE_DSN
+          value: u:p@tcp(db:3306)/pp?parseTime=true
+  - it: leaves no dangling mounts when persistence is disabled
+    template: statefulset.yaml
+    set:
+      persistence.enabled: false
+      persistence.volumeMounts: [{name: data, mountPath: /photoprism}]
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: data, emptyDir: {}}
+  - it: refuses multiple sqlite replicas with an external DSN secret
+    template: statefulset.yaml
+    set: {replicaCount: 2, database.existingSecret: dsn}
+    asserts:
+      - failedTemplate: {errorPattern: not supported with SQLite}
+  - it: refuses an import path that is not persisted
+    template: statefulset.yaml
+    set: {persistence.importPath: /photoprism/import}
+    asserts:
+      - failedTemplate: {errorPattern: not on any mounted volume}
+  - it: accepts an import path inside a mounted volume
+    template: statefulset.yaml
+    set: {persistence.importPath: /photoprism/storage/import}
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: refuses import.enabled in raw mode
+    template: statefulset.yaml
+    set:
+      persistence.import.enabled: true
+      persistence.volumes: [{name: originals, emptyDir: {}}, {name: storage, emptyDir: {}}]
+    asserts:
+      - failedTemplate: {errorPattern: import.enabled cannot be combined}

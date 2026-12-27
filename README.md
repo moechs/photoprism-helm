@@ -1,134 +1,88 @@
-# Photoprism Helm Chart
-Helm chart to install [PhotoPrism](https://photoprism.org/).
+# PhotoPrism Helm chart
 
-PhotoPrism is a server-based application for browsing, organizing, and sharing your personal photo collection.
+[PhotoPrism](https://photoprism.org/) is a self-hosted photo management app.
+This chart runs it as a StatefulSet, with SQLite or an external MySQL/MariaDB,
+and exposes it through a Service, Ingress or Gateway API.
 
+Requirements: Kubernetes >= 1.25, Helm 3 or 4. Gateway features need the
+[Gateway API](https://gateway-api.sigs.k8s.io/) CRDs and a controller.
 
-## TL;DR;
+## Install
 
 ```bash
 helm repo add photoprism https://moechs.github.io/photoprism-helm/
-helm install photoprism photoprism/photoprism --set persistence.enabled=false
+helm install photoprism photoprism/photoprism -n photoprism --create-namespace \
+  --set adminPassword='change-me-please'
+kubectl -n photoprism port-forward svc/photoprism 2342:80
+helm test photoprism -n photoprism
 ```
 
-## Introduction
-
-This chart deploys PhotoPrism to your Kubernetes cluster. It's mostly based off the
-[docker-compose](https://github.com/photoprism/photoprism/blob/develop/compose.yaml) file
-available at [PhotoPrism's GitHub repository](https://github.com/photoprism/photoprism).
-
-Kubernetes is great for running PhotoPrism since there are a lot of k8s tools available to enhance 
-the experience:
-- [Cert Manager](https://github.com/jetstack/cert-manager) makes it easy to put PhotoPrism behind SSL
-- [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/) makes it easy to expose PhotoPrism with actual URLs
-- Running a database as a separate service helps with performance and maintenance.
-
-
-## Installing the Chart
-
-To install the chart with the release name `photoprism`:
-
-```bash
-helm install photoprism photoprism/photoprism --create-namespace --namespace photoprism -f values.yaml
-```
-
-
-## Configuration
-
-The following table lists common configurable parameters of the Photoprism chart and their default values.
-See values.yaml for a more complete listing.
-
-
-| Parameter                                                                    | Description                                                                                                             | Default                                                                                  |
-|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| <span style="font-family: monospace">adminPassword</span>                    | Password for admin account                                                                                              | photoprism                                                                               |
-| <span style="font-family: monospace">existingSecret</span>                   | Use existing secret for admin account (key PHOTOPRISM_ADMIN_PASSWORD)                                                   |                                                                                          |
-| <span style="font-family: monospace">image.repository</span>                 | Image repository                                                                                                        | <span style="font-family: monospace">photoprism/photoprism</span>                        |
-| <span style="font-family: monospace">image.tag</span>                        | Image tag                                                                                                               | See <span style="font-family: monospace">appVersion</span> in [Chart.yaml](./charts/photoprism/Chart.yaml) |
-| <span style="font-family: monospace">image.pullPolicy</span>                 | Image pull policy                                                                                                       | <span style="font-family: monospace">IfNotPresent</span>                                 |
-| <span style="font-family: monospace">config</span>                           | Map of environment variables to configure PhotoPrism's runtime behavior                                                 |                                                                                          |
-| <span style="font-family: monospace">config.PHOTOPRISM_AUTH_MODE</span>       | Authentication mode (`password` or `public`)                                                                            | <span style="font-family: monospace">password</span>                                     |
-| <span style="font-family: monospace">config.PHOTOPRISM_LOG_LEVEL</span>       | Log level (`trace`, `debug`, `info`, `warning`, `error`)                                                                 | <span style="font-family: monospace">info</span>                                         |
-| <span style="font-family: monospace">sidecarContainers</span>                | List of container images to run as sidecars                                                                             |                                                                                          |
-| <span style="font-family: monospace">persistence.enabled</span>              | Enable persistent storage                                                                                               | <span style="font-family: monospace">true</span>                                         |
-| <span style="font-family: monospace">persistence.importPath</span>           | Path to imported images                                                                                                 | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">persistence.originalsPath</span>        | Path to pre-existing photos                                                                                             | <span style="font-family: monospace">/photoprism/originals</span>                        |
-| <span style="font-family: monospace">persistence.storagePath</span>          | Location for PhotoPrism to store generated content (e.g., thumbnails)                                                   | <span style="font-family: monospace">/photoprism/storage</span>                          |
-| <span style="font-family: monospace">persistence.volumeMounts</span>         | VolumeMounts for Photoprism                                                                                             | See <span style="font-family: monospace">values.yaml</span>                              |
-| <span style="font-family: monospace">persistence.volumes</span>              | Volumes for Photoprism                                                                                                  | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">persistence.volumeClaimTemplates</span> | VolumeClaimTemplate for Photoprism                                                                                      | See <span style="font-family: monospace">values.yaml</span>                              |
-| <span style="font-family: monospace">service.type</span>                     | Photoprism service type                                                                                                 | <span style="font-family: monospace">ClusterIP</span>                                    |
-| <span style="font-family: monospace">service.port</span>                     | HTTP to expose service                                                                                                  | <span style="font-family: monospace">80</span>                                           |
-| <span style="font-family: monospace">ingress.enabled</span>                  | Enable ingress rules                                                                                                    | <span style="font-family: monospace">false</span>                                        |
-| <span style="font-family: monospace">ingress.annotations</span>              | Annotations for ingress                                                                                                 | <span style="font-family: monospace">{}</span>                                           |
-| <span style="font-family: monospace">ingress.hosts</span>                    | Hosts and paths to respond                                                                                              | See <span style="font-family: monospace">values.yaml</span>                              |
-| <span style="font-family: monospace">ingress.className</span>                | IngressClassName for ingress                                                                                            | <span style="font-family: monospace"></span>                                             |
-| <span style="font-family: monospace">ingress.tls</span>                      | Ingress TLS configuration                                                                                               | <span style="font-family: monospace">[]</span>                                           |
-| <span style="font-family: monospace">resources.requests.memory</span>        | Indexing photos requires a bit of memory                                                                                | <span style="font-family: monospace">512Mi</span>                                        |
-| <span style="font-family: monospace">database.driver</span>                  | <span style="font-family: monospace">sqlite</span> or <span style="font-family: monospace">mysql</span> (also MariaDB) are supported | <span style="font-family: monospace">sqlite</span>                                 |
-| <span style="font-family: monospace">database.name</span>                    | Remote database name                                                                                                    | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">database.user</span>                    | Remote database user                                                                                                    | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">database.password</span>                | Remote database password                                                                                                | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">database.host</span>                    | Remote database host                                                                                                    | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">database.port</span>                    | Remote database port                                                                                                    | <span style="font-family: monospace">nil</span>                                          |
-| <span style="font-family: monospace">database.existingSecret</span>          | Use existing secret for database DSN (key PHOTOPRISM_DATABASE_DSN)                                                      |                                                                                          |
-| <span style="font-family: monospace">extraObjects</span>                     | Extra K8s manifests to deploy                                                                                           | <span style="font-family: monospace">[]</span>                                           |
-
-
-For setting nested values, it's generally easiest to just specify a YAML file that with the correct values:
-
-```bash
-$ helm install photoprism photoprism/photoprism -f values.yaml
-```
-
-You can specify each parameter using the `--set key=value[,key=value]` argument to `helm install`, but for nested values, it's complicated. For example:
-```bash
-$ helm install photoprism photoprism/photoprism \
-    --set=image.tag=latest \
-    --set=persistence.volumes[0].name=originals --set=persistence.volumes[0].nfs.server=my.nfs.server --set=persistence.volumes[0].nfs.path=/path
-```
-
-## Config
-PhotoPrism's configuration can be passed in through environment variables.
-To see what is available, you can consult
-https://github.com/photoprism/photoprism/blob/develop/compose.yaml
-or run `docker run photoprism/photoprism photoprism config` to see all possible values.
-
-Note: storage and database configuration, as well as the admin password, should be set
-in their appropriate configuration sections. They should not be set here.
-
+Upgrading from 1.x: see [UPGRADING.md](./UPGRADING.md).
 
 ## Persistence
+For `storage`, `originals` and the optional `import` volume the source is
+`existingClaim`, else `volume` (raw source such as `nfs`), else a chart-created PVC.
+Chart-created PVCs survive `helm uninstall` (`retain: true`).
+SQLite on NFS is prone to locking problems; put `storage` on block storage or use MariaDB.
 
-It's important to configure persistent storage (e.g., NFS) for any sort of real-world usage.
+## Gateway API
 
-I've been running PhotoPrism using two NFS shares: one for PhotoPrism's storage cache, and one pointing to where I store my original images in Lightroom (read-only).
-This has been working well for me; keeping PhotoPrism assets separate keeps my Lightroom workspace ~~uncluttered~~ less cluttered ;)
+```yaml
+httpRoute:
+  enabled: true
+  parentRefs:
+    - {name: shared-gateway, namespace: gateway-system, sectionName: https}
+  hostnames: [photos.example.com]
+config:
+  PHOTOPRISM_SITE_URL: "https://photos.example.com/"
+  PHOTOPRISM_DISABLE_TLS: "true"
+```
 
-If you don't enable persistence, you can still take PhotoPrism for a spin; you'll just have to start from scratch if the pod dies and gets scheduled on a different node.
+- A shared Gateway must permit this namespace in `listeners[].allowedRoutes`.
+- `gateway.create=true` creates a Gateway for this release. TLS Secrets must exist in the
+  release namespace (create them yourself or with cert-manager).
+- Large uploads: controllers often have short default timeouts or body limits.
+  `httpRoute.timeouts.request: "0s"` disables the request timeout where supported;
+  body limits are set with controller-specific policies.
+- A SITE_URL with a path (`https://host/photos/`) also needs a matching `httpRoute.matches` path.
 
-Note: You can utilize the subPath option of a `volumeMount` to only expose a portion of your photo collection. I personally do this, in conjunction with
-custom ingress hosts and `PHOTOPRISM_AUTH_MODE=public`, to share specific galleries with friends with a simple URL (e.g., my-wedding.mydomain.com)
+More in [examples/](./examples).
 
+## Security
+- The default admin password is `photoprism`. Set `adminPassword` or `existingSecret`.
+- With `database.password` the DSN is stored in the Helm release; prefer `database.existingSecret`.
+- The official image starts as root. To drop privileges use the image's
+  `PHOTOPRISM_UID` / `PHOTOPRISM_GID` settings and verify volume ownership.
+- OIDC and other secrets: use `extraEnvFrom`.
 
-## Database
+## Values
 
-PhotoPrism can be run without any external dependencies. If no remote database is provided, PhotoPrism will
-run SQLite internally. If you enabled persistent storage and specify a value for `persistence.storagePath`, this chart
-will automatically configure the SQLite database file to be written to the persistent storage path.
+| Key | Default | Description |
+|---|---|---|
+| `replicaCount` | `1` | 0 or 1 with SQLite |
+| `image.repository` / `tag` / `digest` | `photoprism/photoprism` / appVersion / `""` | Image |
+| `adminPassword`, `existingSecret` | `""` | Initial admin password |
+| `config` | see values.yaml | PhotoPrism environment variables |
+| `database.*` | sqlite | Driver, connection, `existingSecret` |
+| `extraEnv`, `extraEnvFrom` | `[]` | Extra environment |
+| `persistence.*` | PVCs | See above |
+| `extraVolumes`, `extraVolumeMounts` | `[]` | Additional volumes |
+| `service.*` | ClusterIP:80 | Service |
+| `ingress.*` | disabled | `networking.k8s.io/v1` Ingress |
+| `httpRoute.*` | disabled | HTTPRoute and HTTPS redirect |
+| `gateway.*` | disabled | Optional Gateway |
+| `resources` | 100m / 512Mi requests | Resources |
+| `probes.*` | `/api/v1/status` | Startup, liveness, readiness |
+| `serviceAccount.*` | created, no token | ServiceAccount |
+| `securityContext`, `containerSecurityContext` | `{}` | Security contexts |
+| `runtimeClassName`, `priorityClassName` | `""` | Scheduling / GPU runtime |
+| `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints` | empty | Scheduling |
+| `initContainers`, `sidecarContainers` | `[]` | Extra containers |
+| `extraObjects` | `[]` | Extra manifests (templated) |
 
-Alternately, if you prefer to run the database separately, you can point PhotoPrism at a MySQL-compatible database
-instance (e.g., MySQL, MariaDB, Percona)
+## Development
 
-## Accessing PhotoPrism
-
-The default values will only expose PhotoPrism inside your cluster on port 80. Some options for accessing PhotoPrism from outside your cluster:
-- Configure ingress rules for use with a reverse proxy
-- Change the service type to `NodePort` and pick a [free port to expose](https://kubernetes.io/docs/concepts/services-networking/service/)
-- Access it from your client with [kubectl port-forward](https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/)
-
-## Need Help?
-
-If you have questions about this Helm chart, or have trouble getting it deployed to your cluster, feel free to open an issue.
-
-If you have issues with PhotoPrism itself, you may want to head over to their [issues](https://github.com/photoprism/photoprism/issues) page.
+```bash
+helm lint charts/photoprism --strict
+helm unittest charts/photoprism
+```
