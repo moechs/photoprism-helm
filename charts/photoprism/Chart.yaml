@@ -2,8 +2,8 @@ apiVersion: v2
 name: photoprism
 description: AI-powered, self-hosted photo management (PhotoPrism) with Ingress and Gateway API support
 type: application
-version: 2.0.0
-appVersion: "261029"
+version: 2.0.1
+appVersion: "261223"
 kubeVersion: ">=1.25.0-0"
 home: https://photoprism.org/
 sources:
